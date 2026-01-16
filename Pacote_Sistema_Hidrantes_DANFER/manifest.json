@@ -1,0 +1,15 @@
+{
+  "name": "Sistema de Inspeção de Hidrantes - DANFER",
+  "short_name": "Hidrantes",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0b1b3f",
+  "theme_color": "#0b1b3f",
+  "icons": [
+    {
+      "src": "icone_danfer.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

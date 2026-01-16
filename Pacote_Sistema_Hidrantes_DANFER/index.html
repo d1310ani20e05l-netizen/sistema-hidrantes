@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Inspeção de Hidrantes - DANFER</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1b3f">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body{margin:0;font-family:Arial;background:#f2f2f2}
+header{background:#0b1b3f;color:#fff;padding:10px;text-align:center}
+section{background:#fff;margin:10px;padding:15px;border-radius:6px}
+input,select,button{width:100%;padding:8px;margin-top:6px}
+button{background:#0b1b3f;color:#fff;border:none;border-radius:4px;font-weight:bold}
+.hidden{display:none}
+img.logo{max-width:180px;margin-bottom:5px}
+.menu button{margin-top:5px}
+hr{margin:15px 0}
+</style>
+</head>
+<body>
+
+<header>
+<img class="logo" src="icone_danfer.png">
+<h2>Sistema de Inspeção de Hidrantes</h2>
+</header>
+
+<section id="telaLogin">
+<h3>Login</h3>
+<input id="userLogin" placeholder="Usuário">
+<input id="passLogin" type="password" placeholder="Senha">
+<button onclick="fazerLogin()">Entrar</button>
+</section>
+
+<section id="menu" class="hidden menu"></section>
+
+<section id="usuarios" class="hidden">
+<h3>Cadastro de Usuários</h3>
+<input id="novoUser" placeholder="Usuário">
+<input id="novaSenha" placeholder="Senha">
+<select id="perfilUser">
+<option>Inspetor</option>
+<option>Admin</option>
+</select>
+<button onclick="addUsuario()">Salvar Usuário</button>
+<hr>
+<div id="listaUsuarios"></div>
+</section>
+
+<section id="cadastroHidrantes" class="hidden">
+<h3>Cadastro de Hidrantes</h3>
+<input id="hidNumero" placeholder="Número do hidrante">
+<input id="hidSetor" placeholder="Setor / Localização">
+<select id="hidTipo">
+<option>Hidrante</option>
+<option>Mangotinho</option>
+</select>
+<button onclick="salvarHidranteBase()">Cadastrar Hidrante</button>
+<hr>
+<div id="listaBase"></div>
+</section>
+
+<section id="inspecao" class="hidden">
+<h3>Inspeção Mensal</h3>
+<select id="selHidrante"></select>
+<input id="tozz" placeholder="Qtd. Chave Tozz">
+<input id="esguicho" placeholder="Qtd. Esguicho">
+<input id="mangueiras" placeholder="Qtd. Mangueiras">
+<button onclick="salvarInspecao()">Salvar Inspeção</button>
+</section>
+
+<section id="controle" class="hidden">
+<h3>Controle de Inspeções</h3>
+<input id="busca" placeholder="Buscar hidrante" onkeyup="listarControle()">
+<hr>
+<div id="listaControle"></div>
+</section>
+
+<section id="relatorio" class="hidden">
+<h3>Relatório Gerencial Mensal</h3>
+<div id="dadosRelatorio"></div>
+<br>
+<button onclick="gerarPDF()">Gerar Relatório Técnico PDF</button>
+</section>
+
+<script>
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.register("sw.js");
+}
+
+if(!localStorage.getItem("usuarios")){
+ localStorage.setItem("usuarios", JSON.stringify([
+   {user:"admin",pass:"1234",perfil:"Admin"}
+ ]));
+}
+if(!localStorage.getItem("baseHidrantes")){
+ localStorage.setItem("baseHidrantes","[]");
+}
+
+let usuarioLogado = null;
+
+function fazerLogin(){
+ let u = userLogin.value.trim();
+ let p = passLogin.value.trim();
+ let lista = JSON.parse(localStorage.getItem("usuarios"));
+ let ok = lista.find(x=>x.user===u && x.pass===p);
+ if(ok){
+   usuarioLogado = ok;
+   telaLogin.classList.add("hidden");
+   montarMenu();
+   mostrar("inspecao");
+ } else {
+   alert("Usuário ou senha inválidos!");
+ }
+}
+
+function logout(){ location.reload(); }
+
+function montarMenu(){
+ let m = document.getElementById("menu");
+ m.classList.remove("hidden");
+ let html="";
+ if(usuarioLogado.perfil==="Admin"){
+   html += `<button onclick="mostrar('usuarios')">Usuários</button>`;
+   html += `<button onclick="mostrar('cadastroHidrantes')">Cadastro de Hidrantes</button>`;
+   html += `<button onclick="mostrar('relatorio')">Relatórios</button>`;
+ }
+ html += `<button onclick="mostrar('inspecao')">Inspeção</button>`;
+ html += `<button onclick="mostrar('controle')">Controle</button>`;
+ html += `<button onclick="logout()">Sair</button>`;
+ m.innerHTML = html;
+ carregarBase();
+}
+
+function mostrar(id){
+ document.querySelectorAll("section").forEach(s=>s.classList.add("hidden"));
+ menu.classList.remove("hidden");
+ document.getElementById(id).classList.remove("hidden");
+ if(id==="usuarios") listarUsuarios();
+ if(id==="cadastroHidrantes") listarBase();
+ if(id==="controle") listarControle();
+ if(id==="relatorio") carregarRelatorio();
+}
+
+function addUsuario(){
+ let lista = JSON.parse(localStorage.getItem("usuarios"));
+ lista.push({
+   user:novoUser.value.trim(),
+   pass:novaSenha.value.trim(),
+   perfil:perfilUser.value
+ });
+ localStorage.setItem("usuarios",JSON.stringify(lista));
+ listarUsuarios();
+}
+
+function listarUsuarios(){
+ let lista = JSON.parse(localStorage.getItem("usuarios"));
+ listaUsuarios.innerHTML = lista.map(u=>`${u.user} - ${u.perfil}`).join("<br>");
+}
+
+function salvarHidranteBase(){
+ let b = JSON.parse(localStorage.getItem("baseHidrantes"));
+ b.push({
+   numero:hidNumero.value.trim(),
+   setor:hidSetor.value.trim(),
+   tipo:hidTipo.value
+ });
+ localStorage.setItem("baseHidrantes",JSON.stringify(b));
+ listarBase();
+ carregarBase();
+}
+
+function listarBase(){
+ let b = JSON.parse(localStorage.getItem("baseHidrantes"));
+ listaBase.innerHTML = b.map(h=>`${h.numero} - ${h.setor} (${h.tipo})`).join("<br>");
+}
+
+function carregarBase(){
+ let b = JSON.parse(localStorage.getItem("baseHidrantes"));
+ selHidrante.innerHTML = b.map((h,i)=>`<option value="${i}">${h.numero} - ${h.setor}</option>`).join("");
+}
+
+function salvarInspecao(){
+ let mes = new Date().toISOString().slice(0,7);
+ let lista = JSON.parse(localStorage.getItem(mes) || "[]");
+ let base = JSON.parse(localStorage.getItem("baseHidrantes"));
+ let h = base[selHidrante.value];
+
+ lista.push({
+   ...h,
+   tozz:tozz.value,
+   esguicho:esguicho.value,
+   mangueiras:mangueiras.value,
+   inspetor:usuarioLogado.user,
+   data:new Date().toLocaleString()
+ });
+
+ localStorage.setItem(mes,JSON.stringify(lista));
+ alert("Inspeção salva com sucesso!");
+ listarControle();
+}
+
+function listarControle(){
+ let mes = new Date().toISOString().slice(0,7);
+ let lista = JSON.parse(localStorage.getItem(mes) || "[]");
+ let filtro = busca.value.toLowerCase();
+ listaControle.innerHTML = lista
+ .filter(h=>h.numero.toLowerCase().includes(filtro))
+ .map(h=>`${h.numero} - ${h.setor} | Inspetor: ${h.inspetor} | ${h.data}`)
+ .join("<br>");
+}
+
+function carregarRelatorio(){
+ let mes = new Date().toISOString().slice(0,7);
+ let base = JSON.parse(localStorage.getItem("baseHidrantes"));
+ let insp = JSON.parse(localStorage.getItem(mes)||"[]");
+ let pend = base.length - insp.length;
+ dadosRelatorio.innerHTML = `<b>Total cadastrados:</b> ${base.length}<br><b>Inspecionados:</b> ${insp.length}<br><b>Pendentes:</b> ${pend}`;
+}
+
+function gerarPDF(){
+ const { jsPDF } = window.jspdf;
+ const pdf = new jsPDF();
+ const img = new Image();
+ img.src = "icone_danfer.png";
+ img.onload = function(){
+   pdf.addImage(img,"PNG",10,5,50,20);
+   pdf.setFontSize(14);
+   pdf.text("RELATÓRIO TÉCNICO DE INSPEÇÃO DE HIDRANTES - DANFER",10,35);
+   pdf.save("Relatorio_DANFER.pdf");
+ };
+}
+</script>
+
+</body>
+</html>
